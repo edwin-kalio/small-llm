@@ -1,0 +1,53 @@
+# SmolLM-style 1B parameter model - main training config
+# Architecture based on SmolLM2 research (GQA, RoPE, RMSNorm, tied embeddings)
+# Target: ~4.2B training tokens on L40S (48GB VRAM) over ~105 hours
+# Budget: ~$165 for main training phase
+
+model_config:
+  name: "smollm-1b"
+  n_layer: 22
+  n_embd: 2048
+  n_head: 16
+  n_query_groups: 4            # GQA: 4 KV heads, 16 query heads (4x KV cache savings)
+  block_size: 2048             # Context length
+  vocab_size: 49152
+  padded_vocab_size: 49152
+  intermediate_size: 5632      # FFN hidden dim (~2.75x hidden)
+  rotary_percentage: 1.0       # Full RoPE positional embeddings
+  rope_base: 10000
+  norm_class_name: "RMSNorm"   # RMSNorm (faster than LayerNorm, no centering)
+  norm_eps: 1e-5
+  bias: false                  # No bias terms (modern practice)
+  lm_head_bias: false
+  parallel_residual: false     # Sequential residual (Llama-style)
+  shared_attention_norm: false
+  tie_embeddings: true         # Share input/output embeddings (~100M param savings)
+
+tokenizer_dir: "HuggingFaceTB/cosmo2-tokenizer"
+
+data: TextFiles
+data:
+  train_data_path: ./data/train
+  val_data_path: ./data/val
+
+train:
+  global_batch_size: 512       # 512 * 2048 = ~1M tokens per step
+  micro_batch_size: 4          # Per-GPU batch (fits in 48GB with grad checkpointing)
+  lr_warmup_steps: 2000        # ~2B warmup tokens
+  max_tokens: 4_200_000_000    # 4.2B tokens (~4x params, undertrained but educational)
+  save_interval: 5000          # Checkpoint every ~3 hours
+  eval_interval: 500           # Evaluate every ~500M tokens
+  max_seq_length: 2048
+  max_norm: 1.0                # Gradient clipping
+
+optimizer: AdamW
+optimizer:
+  lr: 3e-4                     # Standard for 1B-scale models
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+
+out_dir: ./out/pretrain/smollm-1b
+devices: 1
+precision: bf16-true
+logger_name: wandb
+seed: 42

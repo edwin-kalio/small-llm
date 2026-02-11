@@ -1,0 +1,49 @@
+# SmolLM-style 135M parameter model for test runs
+# Use this to validate the training pipeline before committing to the 1B run
+# Expected: loss drops from ~11 to ~4 within first 1000 steps
+
+model_config:
+  name: "smollm-135m-test"
+  n_layer: 12
+  n_embd: 768
+  n_head: 12
+  n_query_groups: 4          # GQA: 4 KV heads, 12 query heads
+  block_size: 2048
+  vocab_size: 49152
+  padded_vocab_size: 49152
+  intermediate_size: 2048
+  rotary_percentage: 1.0      # Full RoPE
+  rope_base: 10000
+  norm_class_name: "RMSNorm"
+  norm_eps: 1e-5
+  bias: false
+  lm_head_bias: false
+  parallel_residual: false
+  shared_attention_norm: false
+
+tokenizer_dir: "HuggingFaceTB/cosmo2-tokenizer"
+
+data: TextFiles
+data:
+  train_data_path: ./data/train
+  val_data_path: ./data/val
+
+train:
+  global_batch_size: 128       # 128 * 2048 = 262K tokens per step
+  micro_batch_size: 16         # Fits easily on RTX 4000 Ada (20GB)
+  lr_warmup_steps: 200
+  max_tokens: 500_000_000      # 500M tokens for test run (~30 min)
+  save_interval: 500
+  eval_interval: 100
+  max_seq_length: 2048
+  max_norm: 1.0                # Gradient clipping
+
+optimizer: AdamW
+optimizer:
+  lr: 6e-4                     # Slightly higher LR for smaller model
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+
+out_dir: ./out/pretrain/smollm-135m
+devices: 1
+precision: bf16-true
